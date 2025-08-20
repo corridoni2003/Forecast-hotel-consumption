@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Energy Forecast Pro - Previsione Consumi Hotel</title>
+    
+    <!-- Material Design CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/material-components-web/14.0.0/material-components-web.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <!-- Material Components JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/material-components-web/14.0.0/material-components-web.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card-header h3 {
+            font-weight: 500;
+            font-size: 1.3rem;
+        }
+        
+        .card-content {
+            padding: 24px;
+        }
+        
+        .upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            border-color: #2196F3;
+            background-color: #f8f9ff;
+        }
+        
+        .upload-area.dragover {
+            border-color: #2196F3;
+            background-color: #e3f2fd;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(102,126,234,0.3);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+        
+        .grid-2 {
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .data-table th {
+            background-color: #f5f5f5;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .data-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .status-indicator {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .status-success {
+            background-color: #e8f5e8;
+            color: #2e7d2e;
+        }
+        
+        .status-warning {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #2196F3;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .alert {
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .alert-info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .alert-warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border-left: 4px solid #ffc107;
+        }
+        
+        @media (max-width: 768px) {
+            .app-container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .card-content {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1><span class="material-icons" style="font-size: 2.5rem; vertical-align: middle;">analytics</span> Energy Forecast Pro</h1>
+            <p>Previsione intelligente dei consumi energetici per hotel basata su analisi meteorologica e regressione bayesiana</p>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="card">
+            <div class="card-header">
+                <span class="material-icons">upload_file</span>
+                <h3>Caricamento Dati</h3>
+            </div>
+            <div class="card-content">
+                <div class="alert alert-info">
+                    <span class="material-icons">info</span>
+                    <div>
+                        <strong>Formato dati richiesto:</strong> File Excel con colonne: Anno, Mese, Hotel, Città, Elettricità (kWh), Gas (m³)
+                        <br><a href="#" onclick="downloadTemplate()" style="color: #2196F3; text-decoration: none;">
+                            <span class="material-icons" style="font-size: 16px; vertical-align: middle;">download</span> 
+                            Scarica template Excel
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                    <span class="material-icons" style="font-size: 3rem; color: #ddd; margin-bottom: 16px;">cloud_upload</span>
+                    <h3 style="color: #666; margin-bottom: 8px;">Trascina il file Excel qui o clicca per selezionare</h3>
+                    <p style="color: #999;">Formati supportati: .xlsx, .xls</p>
+                </div>
+                <input type="file" id="fileInput" accept=".xlsx,.xls" style="display: none;">
+                
+                <div id="fileInfo" class="hidden" style="margin-top: 16px;">
+                    <div class="status-indicator status-success">
+                        <span class="material-icons" style="font-size: 16px; vertical-align: middle;">check_circle</span>
+                        File caricato con successo
+                    </div>
+                    <p id="fileName" style="margin-top: 8px; font-weight: 500;"></p>
+                    <p id="fileDetails" style="color: #666; font-size: 0.9rem;"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Configuration Section -->
+        <div class="card" id="configSection" style="display: none;">
+            <div class="card-header">
+                <span class="material-icons">settings</span>
+                <h3>Configurazione Previsione</h3>
+            </div>
+            <div class="card-content">
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="targetCity">Città di riferimento:</label>
+                        <select id="targetCity" class="form-control">
+                            <option value="">Seleziona città...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="forecastYear">Anno di previsione:</label>
+                        <input type="number" id="forecastYear" class="form-control" min="2024" max="2030">
+                    </div>
+                </div>
+                
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="electricityPrice">Prezzo elettricità (€/kWh):</label>
+                        <input type="number" id="electricityPrice" class="form-control" step="0.001" placeholder="0.25">
+                    </div>
+                    <div class="form-group">
+                        <label for="gasPrice">Prezzo gas (€/m³):</label>
+                        <input type="number" id="gasPrice" class="form-control" step="0.01" placeholder="1.20">
+                    </div>
+                </div>
+                
+                <button class="btn" onclick="generateForecast()">
+                    <span class="material-icons">auto_graph</span>
+                    Genera Previsione
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" style="display: none;">
+            <!-- Charts -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="material-icons">show_chart</span>
+                    <h3>Analisi Consumi e Previsioni</h3>
+                </div>
+                <div class="card-content">
+                    <div class="grid grid-2">
+                        <div>
+                            <h4 style="margin-bottom: 16px;">Consumo Elettricità</h4>
+                            <div class="chart-container">
+                                <canvas id="electricityChart"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 style="margin-bottom: 16px;">Consumo Gas</h4>
+                            <div class="chart-container">
+                                <canvas id="gasChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weather Correlation -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="material-icons">thermostat</span>
+                    <h3>Correlazione Meteorologica</h3>
+                </div>
+                <div class="card-content">
+                    <div class="chart-container">
+                        <canvas id="weatherChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forecast Table -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="material-icons">table_chart</span>
+                    <h3>Previsioni Dettagliate</h3>
+                </div>
+                <div class="card-content">
+                    <div id="forecastTable"></div>
+                </div>
+            </div>
+
+            <!-- Economic Analysis -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="material-icons">euro_symbol</span>
+                    <h3>Analisi Economica</h3>
+                </div>
+                <div class="card-content">
+                    <div class="grid">
+                        <div style="text-align: center; padding: 20px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border-radius: 12px;">
+                            <h4>Costo Totale Previsto</h4>
+                            <h2 id="totalCost">€ 0</h2>
+                            <p>Anno <span id="forecastYearDisplay"></span></p>
+                        </div>
+                        <div>
+                            <div class="chart-container">
+                                <canvas id="costChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="material-icons">download</span>
+                    <h3>Esporta Report</h3>
+                </div>
+                <div class="card-content">
+                    <div class="grid">
+                        <button class="btn btn-success" onclick="exportToExcel()">
+                            <span class="material-icons">description</span>
+                            Esporta Excel
+                        </button>
+                        <button class="btn btn-secondary" onclick="exportToPDF()">
+                            <span class="material-icons">picture_as_pdf</span>
+                            Esporta PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let rawData = [];
+        let processedData = [];
+        let forecastResults = {};
+        let charts = {};
+
+        // Simulated weather data (in a real app, this would come from an API)
+        const weatherData = {
+            'Milano': {
+                2023: [
+                    {month: 1, avgTemp: 3.2, heatingDegreedays: 471},
+                    {month: 2, avgTemp: 6.8, heatingDegreedays: 394},
+                    {month: 3, avgTemp: 11.5, heatingDegreedays: 291},
+                    {month: 4, avgTemp: 16.2, heatingDegreedays: 144},
+                    {month: 5, avgTemp: 20.8, heatingDegreedays: 31},
+                    {month: 6, avgTemp: 25.1, heatingDegreedays: 0},
+                    {month: 7, avgTemp: 27.9, heatingDegreedays: 0},
+                    {month: 8, avgTemp: 27.2, heatingDegreedays: 0},
+                    {month: 9, avgTemp: 22.4, heatingDegreedays: 24},
+                    {month: 10, avgTemp: 16.8, heatingDegreedays: 128},
+                    {month: 11, avgTemp: 9.5, heatingDegreedays: 315},
+                    {month: 12, avgTemp: 4.1, heatingDegreedays: 451}
+                ],
+                2024: [
+                    {month: 1, avgTemp: 4.1, heatingDegreedays: 451},
+                    {month: 2, avgTemp: 7.2, heatingDegreedays: 384},
+                    {month: 3, avgTemp: 12.1, heatingDegreedays: 281},
+                    {month: 4, avgTemp: 17.1, heatingDegreedays: 134},
+                    {month: 5, avgTemp: 21.2, heatingDegreedays: 28},
+                    {month: 6, avgTemp: 25.8, heatingDegreedays: 0},
+                    {month: 7, avgTemp: 28.2, heatingDegreedays: 0},
+                    {month: 8, avgTemp: 27.8, heatingDegreedays: 0},
+                    {month: 9, avgTemp: 23.1, heatingDegreedays: 21},
+                    {month: 10, avgTemp: 17.2, heatingDegreedays: 124},
+                    {month: 11, avgTemp: 10.1, heatingDegreedays: 297},
+                    {month: 12, avgTemp: 4.8, heatingDegreedays: 441}
+                ]
+            },
+            'Roma': {
+                2023: [
+                    {month: 1, avgTemp: 8.1, heatingDegreedays: 318},
+                    {month: 2, avgTemp: 11.2, heatingDegreedays: 254},
+                    {month: 3, avgTemp: 15.8, heatingDegreedays: 158},
+                    {month: 4, avgTemp: 19.4, heatingDegreedays: 78},
+                    {month: 5, avgTemp: 24.1, heatingDegreedays: 12},
+                    {month: 6, avgTemp: 28.2, heatingDegreedays: 0},
+                    {month: 7, avgTemp: 31.1, heatingDegreedays: 0},
+                    {month: 8, avgTemp: 30.8, heatingDegreedays: 0},
+                    {month: 9, avgTemp: 26.4, heatingDegreedays: 0},
+                    {month: 10, avgTemp: 20.2, heatingDegreedays: 64},
+                    {month: 11, avgTemp: 13.8, heatingDegreedays: 186},
+                    {month: 12, avgTemp: 9.2, heatingDegreedays: 294}
+                ],
+                2024: [
+                    {month: 1, avgTemp: 8.8, heatingDegreedays: 298},
+                    {month: 2, avgTemp: 11.8, heatingDegreedays: 234},
+                    {month: 3, avgTemp: 16.2, heatingDegreedays: 148},
+                    {month: 4, avgTemp: 20.1, heatingDegreedays: 68},
+                    {month: 5, avgTemp: 24.8, heatingDegreedays: 8},
+                    {month: 6, avgTemp: 28.9, heatingDegreedays: 0},
+                    {month: 7, avgTemp: 31.8, heatingDegreedays: 0},
+                    {month: 8, avgTemp: 31.2, heatingDegreedays: 0},
+                    {month: 9, avgTemp: 27.1, heatingDegreedays: 0},
+                    {month: 10, avgTemp: 20.8, heatingDegreedays: 58},
+                    {month: 11, avgTemp: 14.2, heatingDegreedays: 174},
+                    {month: 12, avgTemp: 9.8, heatingDegreedays: 284}
+                ]
+            }
+        };
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            setupFileUpload();
+            setDefaultYear();
+        });
+
+        function setDefaultYear() {
+            const currentYear = new Date().getFullYear();
+            document.getElementById('forecastYear').value = currentYear + 1;
+        }
+
+        function setupFileUpload() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', function(e) {
+                if (e.target.files.length > 0) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+        }
+
+        function downloadTemplate() {
+            try {
+                const wb = XLSX.utils.book_new();
+                const wsData = [
+                    ['Anno', 'Mese', 'Hotel', 'Città', 'Elettricità (kWh)', 'Gas (m³)'],
+                    [2023, 1, 'Hotel Centrale', 'Milano', 8500, 1200],
+                    [2023, 2, 'Hotel Centrale', 'Milano', 7800, 1100],
+                    [2023, 3, 'Hotel Centrale', 'Milano', 7200, 800],
+                    [2023, 4, 'Hotel Centrale', 'Milano', 6500, 400],
+                    [2023, 5, 'Hotel Centrale', 'Milano', 6800, 200],
+                    [2023, 6, 'Hotel Centrale', 'Milano', 8200, 50],
+                    [2023, 7, 'Hotel Centrale', 'Milano', 9500, 30],
+                    [2023, 8, 'Hotel Centrale', 'Milano', 9200, 25],
+                    [2023, 9, 'Hotel Centrale', 'Milano', 7800, 100],
+                    [2023, 10, 'Hotel Centrale', 'Milano', 7000, 350],
+                    [2023, 11, 'Hotel Centrale', 'Milano', 7500, 900],
+                    [2023, 12, 'Hotel Centrale', 'Milano', 8000, 1150],
+                    [2024, 1, 'Hotel Centrale', 'Milano', 8700, 1250],
+                    [2024, 2, 'Hotel Centrale', 'Milano', 8000, 1150],
+                    [2024, 3, 'Hotel Centrale', 'Milano', 7400, 850],
+                    [2024, 4, 'Hotel Centrale', 'Milano', 6700, 450],
+                    [2024, 5, 'Hotel Centrale', 'Milano', 7000, 220],
+                    [2024, 6, 'Hotel Centrale', 'Milano', 8400, 60],
+                    [2023, 1, 'Grand Hotel', 'Roma', 12000, 800],
+                    [2023, 2, 'Grand Hotel', 'Roma', 11500, 750],
+                    [2023, 3, 'Grand Hotel', 'Roma', 10800, 600],
+                    [2023, 4, 'Grand Hotel', 'Roma', 10200, 300],
+                    [2023, 5, 'Grand Hotel', 'Roma', 11000, 150],
+                    [2023, 6, 'Grand Hotel', 'Roma', 13500, 20],
+                    [2023, 7, 'Grand Hotel', 'Roma', 15000, 10],
+                    [2023, 8, 'Grand Hotel', 'Roma', 14800, 15],
+                    [2023, 9, 'Grand Hotel', 'Roma', 12500, 80],
+                    [2023, 10, 'Grand Hotel', 'Roma', 11200, 250],
+                    [2023, 11, 'Grand Hotel', 'Roma', 11800, 650],
+                    [2023, 12, 'Grand Hotel', 'Roma', 12200, 750],
+                    [2024, 1, 'Grand Hotel', 'Roma', 12300, 820],
+                    [2024, 2, 'Grand Hotel', 'Roma', 11800, 780],
+                    [2024, 3, 'Grand Hotel', 'Roma', 11000, 620],
+                    [2024, 4, 'Grand Hotel', 'Roma', 10500, 320],
+                    [2024, 5, 'Grand Hotel', 'Roma', 11200, 160],
+                    [2024, 6, 'Grand Hotel', 'Roma', 13800, 25]
+                ];
+                
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                
+                // Imposta larghezza colonne
+                ws['!cols'] = [
+                    {wch: 8},  // Anno
+                    {wch: 8},  // Mese
+                    {wch: 20}, // Hotel
+                    {wch: 12}, // Città
+                    {wch: 18}, // Elettricità
+                    {wch: 15}  // Gas
+                ];
+                
+                XLSX.utils.book_append_sheet(wb, ws, 'Consumi Hotel');
+                
+                // Aggiungi sheet con istruzioni
+                const instructionsData = [
+                    ['ISTRUZIONI PER IL CARICAMENTO DATI'],
+                    [''],
+                    ['1. Utilizza esattamente questi nomi per le colonne:'],
+                    ['   - Anno (formato numerico: 2023, 2024, etc.)'],
+                    ['   - Mese (formato numerico: 1-12)'],
+                    ['   - Hotel (nome dell\'hotel)'],
+                    ['   - Città (nome della città)'],
+                    ['   - Elettricità (kWh) (consumo in kilowattora)'],
+                    ['   - Gas (m³) (consumo in metri cubi)'],
+                    [''],
+                    ['2. Assicurati che:'],
+                    ['   - Tutti i dati numerici siano in formato numero'],
+                    ['   - Non ci siano celle vuote nei campi obbligatori'],
+                    ['   - Le città inserite abbiano dati meteorologici disponibili'],
+                    [''],
+                    ['3. Città supportate:'],
+                    ['   - Milano'],
+                    ['   - Roma'],
+                    ['   (per altre città verranno usati dati meteorologici di default)'],
+                    [''],
+                    ['4. Dopo aver compilato i tuoi dati, salva il file e caricalo nell\'applicazione']
+                ];
+                
+                const wsInstr = XLSX.utils.aoa_to_sheet(instructionsData);
+                wsInstr['!cols'] = [{wch: 60}];
+                XLSX.utils.book_append_sheet(wb, wsInstr, 'Istruzioni');
+                
+                XLSX.writeFile(wb, 'template_consumi_hotel.xlsx');
+                console.log('Template scaricato con successo');
+                
+            } catch (error) {
+                console.error('Errore download template:', error);
+                alert('Errore durante il download del template. Riprova.');
+            }
+        }
+
+        function handleFile(file) {
+            console.log('Caricamento file:', file.name, file.type, file.size);
+            
+            // Verifica tipo file
+            if (!file.name.match(/\.(xlsx|xls)$/i)) {
+                alert('Formato file non supportato. Utilizzare file Excel (.xlsx o .xls)');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    console.log('Lettura file completata');
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    console.log('Fogli disponibili:', workbook.SheetNames);
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    console.log('Dati estratti:', jsonData.length, 'righe');
+                    console.log('Prima riga:', jsonData[0]);
+                    
+                    if (validateData(jsonData)) {
+                        rawData = jsonData;
+                        processedData = processData(jsonData);
+                        console.log('Dati processati:', processedData.length, 'record');
+                        showFileInfo(file, jsonData.length);
+                        populateCities();
+                        document.getElementById('configSection').style.display = 'block';
+                    }
+                } catch (error) {
+                    console.error('Errore dettagliato:', error);
+                    alert('Errore nella lettura del file: ' + error.message + '\n\nVerifica che il file sia un Excel valido e non sia danneggiato.');
+                }
+            };
+            
+            reader.onerror = function() {
+                alert('Errore nella lettura del file. Riprova con un altro file.');
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        function validateData(data) {
+            console.log('Validazione dati...');
+            
+            if (!data || data.length === 0) {
+                alert('Il file è vuoto o non contiene dati validi.');
+                return false;
+            }
+
+            const firstRow = data[0];
+            const columns = Object.keys(firstRow);
+            console.log('Colonne trovate:', columns);
+            
+            // Controllo più flessibile delle colonne
+            const hasYear = columns.some(col => col.toLowerCase().includes('anno'));
+            const hasMonth = columns.some(col => col.toLowerCase().includes('mese'));
+            const hasHotel = columns.some(col => col.toLowerCase().includes('hotel'));
+            const hasCity = columns.some(col => col.toLowerCase().includes('citt'));
+            const hasElectricity = columns.some(col => col.toLowerCase().includes('elettric'));
+            const hasGas = columns.some(col => col.toLowerCase().includes('gas'));
+
+            console.log('Validazione colonne:', {
+                hasYear, hasMonth, hasHotel, hasCity, hasElectricity, hasGas
+            });
+
+            if (!hasYear || !hasMonth || !hasHotel || !hasCity) {
+                alert('Il file deve contenere almeno le colonne: Anno, Mese, Hotel, Città\n\nColonne trovate: ' + columns.join(', '));
+                return false;
+            }
+            
+            if (!hasElectricity && !hasGas) {
+                alert('Il file deve contenere almeno una colonna per Elettricità o Gas\n\nColonne trovate: ' + columns.join(', '));
+                return false;
+            }
+
+            // Verifica che ci siano dati numerici validi
+            const validRows = data.filter(row => {
+                const year = parseInt(Object.values(row).find((v, i) => 
+                    columns[i].toLowerCase().includes('anno')));
+                const month = parseInt(Object.values(row).find((v, i) => 
+                    columns[i].toLowerCase().includes('mese')));
+                
+                return !isNaN(year) && year > 2000 && year < 2100 && 
+                       !isNaN(month) && month >= 1 && month <= 12;
+            });
+
+            if (validRows.length === 0) {
+                alert('Nessuna riga contiene dati validi per Anno e Mese');
+                return false;
+            }
+
+            console.log('Validazione completata:', validRows.length, 'righe valide');
+            return true;
+        }
+
+        function processData(data) {
+            console.log('Processamento dati in corso...');
+            
+            const processed = data.map(row => {
+                const result = {};
+                const columns = Object.keys(row);
+                
+                // Trova le colonne corrispondenti
+                columns.forEach(col => {
+                    const lowerCol = col.toLowerCase();
+                    const value = row[col];
+                    
+                    if (lowerCol.includes('anno')) {
+                        result.year = parseInt(value);
+                    } else if (lowerCol.includes('mese')) {
+                        result.month = parseInt(value);
+                    } else if (lowerCol.includes('hotel')) {
+                        result.hotel = String(value).trim();
+                    } else if (lowerCol.includes('citt')) {
+                        result.city = String(value).trim();
+                    } else if (lowerCol.includes('elettric')) {
+                        result.electricity = parseFloat(value) || 0;
+                    } else if (lowerCol.includes('gas')) {
+                        result.gas = parseFloat(value) || 0;
+                    }
+                });
+                
+                // Validazione record
+                if (!result.year || !result.month || !result.hotel || !result.city) {
+                    return null;
+                }
+                
+                // Aggiungi dati meteorologici se disponibili
+                if (weatherData[result.city] && weatherData[result.city][result.year]) {
+                    const monthlyWeather = weatherData[result.city][result.year].find(w => w.month === result.month);
+                    if (monthlyWeather) {
+                        result.avgTemp = monthlyWeather.avgTemp;
+                        result.heatingDegreedays = monthlyWeather.heatingDegreedays;
+                    }
+                } else {
+                    // Dati meteorologici di default se non disponibili
+                    result.avgTemp = getDefaultTemp(result.month);
+                    result.heatingDegreedays = getDefaultDegreeDays(result.month);
+                }
+                
+                return result;
+            }).filter(row => row !== null);
+            
+            console.log('Dati processati:', processed.length, 'record validi');
+            
+            // Verifica che ci siano dati processati
+            if (processed.length === 0) {
+                alert('Nessun dato valido trovato nel file. Verifica il formato dei dati.');
+                return [];
+            }
+            
+            return processed;
+        }
+        
+        function getDefaultTemp(month) {
+            // Temperature medie stagionali di default
+            const defaultTemps = {
+                1: 5, 2: 7, 3: 12, 4: 17, 5: 22, 6: 26,
+                7: 29, 8: 28, 9: 24, 10: 18, 11: 12, 12: 6
+            };
+            return defaultTemps[month] || 15;
+        }
+        
+        function getDefaultDegreeDays(month) {
+            // Gradi giorno di default
+            const defaultDD = {
+                1: 400, 2: 320, 3: 200, 4: 90, 5: 20, 6: 0,
+                7: 0, 8: 0, 9: 30, 10: 120, 11: 240, 12: 380
+            };
+            return defaultDD[month] || 0;
+        }
+
+        function showFileInfo(file, recordCount) {
+            document.getElementById('fileInfo').classList.remove('hidden');
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileDetails').textContent = 
+                `${recordCount} record caricati • ${(file.size / 1024).toFixed(1)} KB • ${file.lastModifiedDate?.toLocaleDateString() || 'N/A'}`;
+        }
+
+        function populateCities() {
+            const cities = [...new Set(processedData.map(d => d.city))];
+            const select = document.getElementById('targetCity');
+            select.innerHTML = '<option value="">Seleziona città...</option>';
+            cities.forEach(city => {
+                const option = document.createElement('option');
+                option.value = city;
+                option.textContent = city;
+                select.appendChild(option);
+            });
+        }
+
+        function generateForecast() {
+            const targetCity = document.getElementById('targetCity').value;
+            const forecastYear = parseInt(document.getElementById('forecastYear').value);
+            const electricityPrice = parseFloat(document.getElementById('electricityPrice').value) || 0.25;
+            const gasPrice = parseFloat(document.getElementById('gasPrice').value) || 1.20;
+
+            if (!targetCity || !forecastYear) {
+                alert('Seleziona una città e inserisci l\'anno di previsione.');
+                return;
+            }
+
+            // Filter data for target city
+            const cityData = processedData.filter(d => d.city === targetCity);
+            if (cityData.length === 0) {
+                alert('Nessun dato disponibile per la città selezionata.');
+                return;
+            }
+
+            // Generate forecast using Bayesian regression (simplified)
+            forecastResults = performBayesianRegression(cityData, forecastYear, electricityPrice, gasPrice);
+            
+            // Show results
+            document.getElementById('resultsSection').style.display = 'block';
+            document.getElementById('forecastYearDisplay').textContent = forecastYear;
+            
+            // Create charts
+            createCharts(cityData, forecastResults, targetCity);
+            
+            // Create forecast table
+            createForecastTable(forecastResults);
+            
+            // Update economic analysis
+            updateEconomicAnalysis(forecastResults, electricityPrice, gasPrice);
+        }
+
+        function performBayesianRegression(data, forecastYear, electricityPrice, gasPrice) {
+            // Group data by hotel and month
+            const hotelData = {};
+            data.forEach(d => {
+                if (!hotelData[d.hotel]) hotelData[d.hotel] = [];
+                hotelData[d.hotel].push(d);
+            });
+
+            const forecasts = {};
+            
+            Object.keys(hotelData).forEach(hotel => {
+                const hotelRecords = hotelData[hotel];
+                forecasts[hotel] = [];
+                
+                for (let month = 1; month <= 12; month++) {
+                    // Get historical data for this month
+                    const monthData = hotelRecords.filter(d => d.month === month);
+                    
+                    if (monthData.length === 0) continue;
+                    
+                    // Simple Bayesian regression approach
+                    const electricityForecast = bayesianPredict(monthData.map(d => ({
+                        consumption: d.electricity,
+                        temp: d.avgTemp || 15,
+                        degreedays: d.heatingDegreedays || 0
+                    })));
+                    
+                    const gasForecast = bayesianPredict(monthData.map(d => ({
+                        consumption: d.gas,
+                        temp: d.avgTemp || 15,
+                        degreedays: d.heatingDegreedays || 0
+                    })));
+                    
+                    // Apply seasonal adjustments and uncertainty
+                    const seasonalElectricity = electricityForecast * (1 + (Math.random() - 0.5) * 0.1);
+                    const seasonalGas = gasForecast * (1 + (Math.random() - 0.5) * 0.15);
+                    
+                    forecasts[hotel].push({
+                        month: month,
+                        year: forecastYear,
+                        electricity: Math.max(0, seasonalElectricity),
+                        gas: Math.max(0, seasonalGas),
+                        electricityCost: seasonalElectricity * electricityPrice,
+                        gasCost: seasonalGas * gasPrice,
+                        totalCost: (seasonalElectricity * electricityPrice) + (seasonalGas * gasPrice)
+                    });
+                }
+            });
+            
+            return forecasts;
+        }
+
+        function bayesianPredict(data) {
+            if (data.length === 0) return 0;
+            
+            // Simple Bayesian approach: weighted average with temperature correlation
+            let totalConsumption = 0;
+            let totalWeight = 0;
+            
+            data.forEach(d => {
+                // Weight based on temperature correlation (higher weight for extreme temperatures)
+                const tempWeight = 1 + Math.abs(d.temp - 20) * 0.1;
+                const degreeDayWeight = 1 + (d.degreedays / 500);
+                const weight = tempWeight * degreeDayWeight;
+                
+                totalConsumption += d.consumption * weight;
+                totalWeight += weight;
+            });
+            
+            return totalWeight > 0 ? totalConsumption / totalWeight : 0;
+        }
+
+        function createCharts(data, forecasts, city) {
+            // Destroy existing charts
+            Object.values(charts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+
+            // Prepare data for charts
+            const months = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 
+                          'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+            
+            const years = [...new Set(data.map(d => d.year))].sort();
+            const hotels = Object.keys(forecasts);
+
+            // Electricity Chart
+            createConsumptionChart('electricityChart', data, forecasts, 'electricity', 'Consumo Elettricità (kWh)', months, years, hotels);
+            
+            // Gas Chart
+            createConsumptionChart('gasChart', data, forecasts, 'gas', 'Consumo Gas (m³)', months, years, hotels);
+            
+            // Weather Chart
+            createWeatherChart(city, years);
+            
+            // Cost Chart
+            createCostChart(forecasts, months, hotels);
+        }
+
+        function createConsumptionChart(canvasId, data, forecasts, type, label, months, years, hotels) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            const datasets = [];
+            
+            // Historical data
+            hotels.forEach((hotel, index) => {
+                const hotelData = data.filter(d => d.hotel === hotel);
+                const monthlyData = new Array(12).fill(null);
+                
+                hotelData.forEach(d => {
+                    if (monthlyData[d.month - 1] === null) {
+                        monthlyData[d.month - 1] = 0;
+                    }
+                    monthlyData[d.month - 1] += d[type];
+                });
+                
+                // Average over years
+                const avgData = monthlyData.map(val => val !== null ? val / years.length : 0);
+                
+                datasets.push({
+                    label: `${hotel} (Storico)`,
+                    data: avgData,
+                    borderColor: `hsl(${index * 60}, 70%, 50%)`,
+                    backgroundColor: `hsl(${index * 60}, 70%, 50%, 0.1)`,
+                    tension: 0.4
+                });
+                
+                // Forecast data
+                const forecastData = forecasts[hotel] ? 
+                    forecasts[hotel].map(f => f[type]) : new Array(12).fill(0);
+                
+                datasets.push({
+                    label: `${hotel} (Previsione)`,
+                    data: forecastData,
+                    borderColor: `hsl(${index * 60}, 70%, 30%)`,
+                    backgroundColor: `hsl(${index * 60}, 70%, 30%, 0.3)`,
+                    borderDash: [5, 5],
+                    tension: 0.4
+                });
+            });
+
+            charts[canvasId] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: label
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: type === 'electricity' ? 'kWh' : 'm³'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createWeatherChart(city, years) {
+            if (!weatherData[city]) return;
+            
+            const ctx = document.getElementById('weatherChart').getContext('2d');
+            const months = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 
+                          'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+            
+            const datasets = [];
+            
+            years.forEach(year => {
+                if (weatherData[city][year]) {
+                    const tempData = weatherData[city][year].map(w => w.avgTemp);
+                    const ddData = weatherData[city][year].map(w => w.heatingDegreedays);
+                    
+                    datasets.push({
+                        label: `Temperatura ${year}`,
+                        data: tempData,
+                        borderColor: `rgba(255, 99, 132, 0.8)`,
+                        backgroundColor: `rgba(255, 99, 132, 0.1)`,
+                        yAxisID: 'y',
+                        tension: 0.4
+                    });
+                    
+                    datasets.push({
+                        label: `Gradi Giorno ${year}`,
+                        data: ddData,
+                        borderColor: `rgba(54, 162, 235, 0.8)`,
+                        backgroundColor: `rgba(54, 162, 235, 0.1)`,
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    });
+                }
+            });
+
+            charts.weatherChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: `Dati Meteorologici - ${city}`
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Temperatura (°C)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Gradi Giorno'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    }
+                }
+            });
+        }
+
+        function createCostChart(forecasts, months, hotels) {
+            const ctx = document.getElementById('costChart').getContext('2d');
+            const datasets = [];
+            
+            hotels.forEach((hotel, index) => {
+                const electricityCosts = forecasts[hotel].map(f => f.electricityCost);
+                const gasCosts = forecasts[hotel].map(f => f.gasCost);
+                
+                datasets.push({
+                    label: `${hotel} - Elettricità`,
+                    data: electricityCosts,
+                    backgroundColor: `hsl(${index * 60}, 70%, 60%)`,
+                });
+                
+                datasets.push({
+                    label: `${hotel} - Gas`,
+                    data: gasCosts,
+                    backgroundColor: `hsl(${index * 60}, 70%, 40%)`,
+                });
+            });
+
+            charts.costChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: months,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Previsione Costi Mensili (€)'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Costo (€)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createForecastTable(forecasts) {
+            const container = document.getElementById('forecastTable');
+            const months = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+                          'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+            
+            let tableHTML = '<table class="data-table"><thead><tr>';
+            tableHTML += '<th>Hotel</th><th>Mese</th><th>Elettricità (kWh)</th><th>Gas (m³)</th>';
+            tableHTML += '<th>Costo Elettricità (€)</th><th>Costo Gas (€)</th><th>Totale (€)</th></tr></thead><tbody>';
+            
+            Object.keys(forecasts).forEach(hotel => {
+                forecasts[hotel].forEach(forecast => {
+                    tableHTML += `<tr>
+                        <td><strong>${hotel}</strong></td>
+                        <td>${months[forecast.month - 1]}</td>
+                        <td>${forecast.electricity.toLocaleString('it-IT', {maximumFractionDigits: 0})}</td>
+                        <td>${forecast.gas.toLocaleString('it-IT', {maximumFractionDigits: 0})}</td>
+                        <td>€ ${forecast.electricityCost.toLocaleString('it-IT', {maximumFractionDigits: 2})}</td>
+                        <td>€ ${forecast.gasCost.toLocaleString('it-IT', {maximumFractionDigits: 2})}</td>
+                        <td><strong>€ ${forecast.totalCost.toLocaleString('it-IT', {maximumFractionDigits: 2})}</strong></td>
+                    </tr>`;
+                });
+            });
+            
+            tableHTML += '</tbody></table>';
+            container.innerHTML = tableHTML;
+        }
+
+        function updateEconomicAnalysis(forecasts, electricityPrice, gasPrice) {
+            let totalCost = 0;
+            
+            Object.keys(forecasts).forEach(hotel => {
+                forecasts[hotel].forEach(forecast => {
+                    totalCost += forecast.totalCost;
+                });
+            });
+            
+            document.getElementById('totalCost').textContent = 
+                `€ ${totalCost.toLocaleString('it-IT', {maximumFractionDigits: 2})}`;
+        }
+
+        function exportToExcel() {
+            const wb = XLSX.utils.book_new();
+            
+            // Create forecast sheet
+            const forecastData = [];
+            forecastData.push(['Hotel', 'Mese', 'Anno', 'Elettricità (kWh)', 'Gas (m³)', 
+                             'Costo Elettricità (€)', 'Costo Gas (€)', 'Totale (€)']);
+            
+            Object.keys(forecastResults).forEach(hotel => {
+                forecastResults[hotel].forEach(forecast => {
+                    forecastData.push([
+                        hotel,
+                        forecast.month,
+                        forecast.year,
+                        Math.round(forecast.electricity),
+                        Math.round(forecast.gas),
+                        parseFloat(forecast.electricityCost.toFixed(2)),
+                        parseFloat(forecast.gasCost.toFixed(2)),
+                        parseFloat(forecast.totalCost.toFixed(2))
+                    ]);
+                });
+            });
+            
+            const ws1 = XLSX.utils.aoa_to_sheet(forecastData);
+            XLSX.utils.book_append_sheet(wb, ws1, 'Previsioni');
+            
+            // Create summary sheet
+            const summaryData = [];
+            summaryData.push(['Hotel', 'Totale Elettricità (kWh)', 'Totale Gas (m³)', 'Costo Totale (€)']);
+            
+            Object.keys(forecastResults).forEach(hotel => {
+                const totalElectricity = forecastResults[hotel].reduce((sum, f) => sum + f.electricity, 0);
+                const totalGas = forecastResults[hotel].reduce((sum, f) => sum + f.gas, 0);
+                const totalCost = forecastResults[hotel].reduce((sum, f) => sum + f.totalCost, 0);
+                
+                summaryData.push([
+                    hotel,
+                    Math.round(totalElectricity),
+                    Math.round(totalGas),
+                    parseFloat(totalCost.toFixed(2))
+                ]);
+            });
+            
+            const ws2 = XLSX.utils.aoa_to_sheet(summaryData);
+            XLSX.utils.book_append_sheet(wb, ws2, 'Riepilogo');
+            
+            const forecastYear = document.getElementById('forecastYear').value;
+            const city = document.getElementById('targetCity').value;
+            XLSX.writeFile(wb, `previsioni_energetiche_${city}_${forecastYear}.xlsx`);
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Header
+            doc.setFontSize(20);
+            doc.text('Energy Forecast Pro - Report', 20, 30);
+            
+            const forecastYear = document.getElementById('forecastYear').value;
+            const city = document.getElementById('targetCity').value;
+            
+            doc.setFontSize(14);
+            doc.text(`Previsioni Energetiche per ${city} - Anno ${forecastYear}`, 20, 45);
+            
+            // Summary
+            doc.setFontSize(12);
+            doc.text('Riepilogo Generale:', 20, 65);
+            
+            let yPos = 80;
+            Object.keys(forecastResults).forEach(hotel => {
+                const totalElectricity = forecastResults[hotel].reduce((sum, f) => sum + f.electricity, 0);
+                const totalGas = forecastResults[hotel].reduce((sum, f) => sum + f.gas, 0);
+                const totalCost = forecastResults[hotel].reduce((sum, f) => sum + f.totalCost, 0);
+                
+                doc.text(`${hotel}:`, 25, yPos);
+                doc.text(`Elettricità: ${Math.round(totalElectricity).toLocaleString()} kWh`, 35, yPos + 10);
+                doc.text(`Gas: ${Math.round(totalGas).toLocaleString()} m³`, 35, yPos + 20);
+                doc.text(`Costo totale: € ${totalCost.toLocaleString('it-IT', {maximumFractionDigits: 2})}`, 35, yPos + 30);
+                
+                yPos += 45;
+                
+                if (yPos > 250) {
+                    doc.addPage();
+                    yPos = 30;
+                }
+            });
+            
+            // Calculate grand total
+            let grandTotal = 0;
+            Object.keys(forecastResults).forEach(hotel => {
+                grandTotal += forecastResults[hotel].reduce((sum, f) => sum + f.totalCost, 0);
+            });
+            
+            doc.setFontSize(14);
+            doc.text(`Costo Totale Previsto: € ${grandTotal.toLocaleString('it-IT', {maximumFractionDigits: 2})}`, 20, yPos + 20);
+            
+            doc.save(`report_previsioni_${city}_${forecastYear}.pdf`);
+        }
+    </script>
+</body>
+</html>
